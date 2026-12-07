@@ -1,0 +1,6 @@
+interface:
+  display_name: "功能测试用例设计"
+  short_description: "全量/精细化功能测试点与测试用例设计、评审去重及 12 列 Excel 生成"
+  default_prompt: "使用 $test-case-creator 根据需求、思维导图或截图，设计并评审精简完整的功能测试点与测试用例。"
+policy:
+  allow_implicit_invocation: false

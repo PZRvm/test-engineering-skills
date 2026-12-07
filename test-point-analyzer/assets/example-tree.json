@@ -1,0 +1,42 @@
+{
+  "root": "示例应用登录",
+  "children": [
+    {
+      "title": "邮箱登录",
+      "children": [
+        {
+          "title": "分析",
+          "children": [
+            {
+              "title": "邮箱",
+              "children": [
+                { "title": "正向", "children": [{ "title": "使用已注册邮箱" }] },
+                { "title": "逆向", "children": [{ "title": "不填写邮箱" }] }
+              ]
+            },
+            {
+              "title": "密码",
+              "children": [
+                { "title": "正向", "children": [{ "title": "使用正确密码" }] },
+                { "title": "逆向", "children": [{ "title": "不填写密码" }, { "title": "使用错误密码" }] }
+              ]
+            }
+          ]
+        },
+        {
+          "title": "组合",
+          "children": [
+            {
+              "title": "正向",
+              "children": [{ "title": "登录成功\n- 邮箱：已注册邮箱\n- 密码：正确密码" }]
+            },
+            {
+              "title": "逆向",
+              "children": [{ "title": "登录失败\n- 邮箱：已注册邮箱\n- 密码：错误密码" }]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

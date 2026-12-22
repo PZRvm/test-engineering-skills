@@ -1,66 +1,86 @@
-# 测试用例设计细则
+# Test Case Design Rules
 
-> 仅在 Phase 3 转换测试用例时按需读取本文件。
+> Read this file on demand only in Phase 3, when converting to test cases.
 
-## 1. 按需求材料形态确定用例粒度
+## 1. Determine case granularity from the shape of the requirement material
 
-材料本身给出结构化设计形式时，用例粒度严格跟随材料结构，**优先级高于合并规则**，即使预期相似也不合并：
+- **xmind equivalence classes/boundary values**: write one case per combination entry in the mind map. When there are no combination entries, write cases from the analyzed test points.
+- **Flowchart**: design one test case for each flow path, covering every path.
+- **State machine diagram**: write one test case for each state transition, covering every transition.
+- **Decision table**: write one test case for each rule entry, without merging entries with similar expectations.
 
-- **xmind 等价类/边界值**：按导图中的组合条目逐条编写用例；无组合条目时，按分析得到的测试点编写。
-- **流程图**：每一条流程路径各设计一个测试用例，路径覆盖无遗漏。
-- **状态机图**：每一个状态迁移各编写一个测试用例，迁移覆盖无遗漏。
-- **判定表**：每一个规则条目各编写一个测试用例，不合并预期相似的条目。
+## 2. Boundary convergence and exclusion list
 
-## 2. 禁止无依据扩展与边界收敛
+Cover the following items only when the requirements or the user state them explicitly; do not extend by default:
 
-除非需求或用户明确提出，禁止设计以下测试：
-- 未声明的字符类型、长度、大小写、空格处理、特殊字符或正则格式；
-- 未声明的唯一性、重复提交、防抖、连续点击；
-- SQL 注入、XSS 等安全测试；
-- HTTP 失败、超时、断网、服务异常等难以稳定触发的技术故障；
-- 性能、并发、兼容性、可访问性、权限越权；
-- 文件大小、图片尺寸、名称格式与编码位数等未声明限制。
+- Undeclared character types, lengths, case handling, whitespace handling, special characters, or regex formats;
+- Undeclared uniqueness, duplicate submission, debounce, or repeated clicks;
+- Security tests such as SQL injection and XSS;
+- Technical failures such as HTTP failures, timeouts, network loss, and service exceptions;
+- Performance, concurrency, compatibility, accessibility, and privilege escalation;
+- Undeclared limits on file size, image dimensions, name format, and encoding bit depth.
 
-**收敛规则**：
-- 字段仅声明“必填”时，只验证必填，不扩展格式或边界；唯一性仅在明确指出时验证。
-- 仅在需求明确阈值时设计边界。对于“最多 N 个”，只验证第 `N+1` 个被限制，不为 `0、1、N-1、N` 分别建用例（结果不同或用户要求除外）。
-- 多种错误图片/文件格式合并为一个逆向用例，通过多组测试数据覆盖。
+**Convergence rules**:
 
-## 3. 分类、优先级与冒烟判定
+- When a field is declared "required" only, verify requiredness only; verify uniqueness only when it is stated explicitly.
+- Design boundaries only when the requirements state a threshold. For "at most N", verify only that the `N+1`-th item is rejected. Do not create separate cases for `0`, `1`, `N-1`, and `N` (unless the results differ or the user asks for it).
+- Merge multiple wrong image/file formats into one negative case, covered by multiple groups of test data.
 
-- **分类**：固定为 `正向` 或 `逆向`。
-- **优先级**：固定按业务属性取值，不按主观风险调整：
-  - `P0`：覆盖完整业务主流程的正向场景。
-  - `P1`：覆盖主流程业务规则拦截与异常处理的逆向场景。
-  - `P2`：单功能正向（仅验证单一功能点或单一规则）。
-  - `P3`：单功能逆向（仅验证单一功能点或单一规则）。
-  - `P4`：其他无法归入上述四类的场景（如边界补充、UI/体验类）。
-- **是否冒烟**：固定填 `是` 或 `否`。属于产品主链路正向场景（happy path）且会被冒烟测试直接覆盖时填 `是`；异常分支、边界、界面细节及依赖重型环境或未实现项等冒烟排除范围填 `否`。
+## 3. Category, priority, and smoke criteria
 
-## 4. 自动化适用性判断（4 枚举）
+- **Category**: always `Positive` or `Negative`.
+- **Priority**: always follows the business attribute, never subjective risk:
+  - `P0`: positive scenarios that cover the complete business main flow.
+  - `P1`: negative scenarios that cover business-rule interception and exception handling in the main flow.
+  - `P2`: single-function positive (verifying a single feature point or a single rule only).
+  - `P3`: single-function negative (verifying a single feature point or a single rule only).
+  - `P4`: other scenarios (e.g. boundary supplements, UI/experience items).
+- **Smoke test**: always `Yes` or `No`. Fill in `Yes` for positive main-link scenarios (happy paths) included in smoke testing; fill in `No` for exception branches, boundaries, UI details, heavy-environment dependencies, and unfinished items.
 
-`是否自动化` 表示当前条件下的**推荐执行方式**，固定填以下四值之一（结合验证目标、前置准备、步骤执行与断言可行性评估，不按优先级或是否调接口机械分类）：
+## 4. Automation applicability (4 values)
 
-| 取值 | 判断依据 |
+`Automation` denotes the **recommended execution method** under current conditions, judged from the verification goal, precondition setup, step execution, and assertion feasibility. Always fill in one of these four values:
+
+| Value | Criteria |
 |---|---|
-| `接口` | 验证后端认证、业务规则、状态或数据结果，无需观察页面即可完成验证。 |
-| `浏览器` | 验证页面展示、输入校验、交互、提示、跳转或登录态处理；即使触发真实接口，只要验证重点在页面层即归此类。 |
-| `接口 + 浏览器` | 后端规则和页面行为均有独立验证价值，需两层分别覆盖（接口覆盖规则及数据组合，浏览器覆盖代表场景与主流程）。 |
-| `人工` | 当前无法自动完成关键前置条件、步骤或结果观察，整体视觉效果需人工验收，或用户明确指定人工执行。 |
+| `API` | Verifies backend authentication, business rules, state, or data results, and can be completed without observing the page. |
+| `Browser` | Verifies page display, input validation, interaction, prompts, navigation, or login-state handling. Even when a real API is triggered, it belongs here as long as the verification focus is the page layer. |
+| `API + Browser` | Both the backend rule and the page behavior have independent verification value and need separate coverage at both layers (API covers rules and data combinations, Browser covers representative scenarios and the main flow). |
+| `Manual` | Key preconditions, steps, or result observation cannot currently be completed automatically, the overall visual effect needs human acceptance, or the user explicitly asks for manual execution. |
 
-**核心判定原则**：
-1. 按完整用例评估：关键步骤或预期仍需人工时标 `人工`，并在 `需求与评审` 记录可自动化部分、人工范围与阻塞条件；已有独立子用例时分别分类，不为分类而拆用例。
-2. 失败原因须对应验证目标：例如验证身份限制时须用有效凭据，避免把密码或验证码错误导致的失败误作身份拦截。
-3. Mock 仅验证模拟响应下的处理逻辑，不得替代真实认证或外部实际送达结果。
-4. 认证规则由接口层重点验证，浏览器仍须覆盖真实登录主流程与差异化页面反馈场景，不机械全量复制数据组合。
-5. 环境能力未知时不假定可自动获取验证码、控制时间或准备凭据，在 `需求与评审` 登记待确认能力并按当前可执行条件填写。
-6. 用户明确选择优先，且仅作用于当前讨论对应的项目或用例。
+**Core judgment principles**:
 
-## 5. 测试数据、预期结果与来源格式
+1. Evaluate the complete case: when a key step or expected result needs a human, mark it `Manual` and record the automatable part, the manual scope, and the blocking conditions in `Requirements & Review`. When independent sub-cases exist, classify each separately; never split a case just for classification.
+2. The failure reason must match the verification goal: when verifying an identity restriction, use valid credentials so a failure caused by a wrong password or verification code is not mistaken for identity interception.
+3. Mocks verify only handling logic under simulated responses and never replace real authentication or actual external delivery results.
+4. Authentication rules are verified mainly at the API layer, while the Browser covers the real login main flow and differentiated page feedback; do not mechanically copy the full set of data combinations.
+5. When environment capabilities are unknown, do not assume verification codes can be fetched automatically, time can be controlled, or credentials can be prepared. Record the capability in `Requirements & Review` and fill in the value based on what is currently executable.
+6. An explicit user choice comes first, and applies only to the current project or cases.
 
-- **概括性数据**：前置条件与测试数据写数据类型或状态概括（如 `手机号：注册过的手机号`、`密码：""`），具体执行值由执行者选取。
-- **单组与多组格式**：
-  - **多组数据**：每组以 `组N：` 起行，组内字段逐行以 `- 字段名: 值` 列出。
-  - **单组数据**：不写 `组1：` 前缀，直接以 `- 字段名: 值` 逐行编写。
-- **展示类预期结果**：列表展示、详情展示类用例使用概括性表述（如“列表信息展示正确且与数据源一致”），不逐字段罗列全部字段名；仅对需求明确的掩码、占位文案、固定列、状态徽章等特殊展示规则单独点出。
-- **模块与来源**：`模块` 仅保留最后一个 `/` 后的名称（脚本自动截取）；`用例来源` 写 `文件名 + 节点定位`（PRD 直出写如 `PRD 3.4.1 订单列表`），合并或步骤覆盖去重吸收的来源并列填写。
+## 5. Cell line breaks and format examples
+
+When an Excel cell contains a bulleted list (`-`, `*`, numbered lists, `•`) or parallel items, use `\n` in JSON so each item sits on its own line (never Chinese `；`; ASCII `;` is ordinary English punctuation and stays as is).
+
+- **Single data group** (omit the `Group 1:` prefix and list items one per line):
+
+```text
+- Phone: a registered and active phone number
+- Password: the matching password for that phone number
+```
+
+- **Multiple data groups** (start each group with `Group N:`, and list each `- Field name: value` on its own line; JSON example: `Group 1:\n- Phone: ""\n- Password: non-empty password\nGroup 2:\n- Phone: registered phone number\n- Password: ""`):
+
+```text
+Group 1:
+- Phone: ""
+- Password: non-empty password
+Group 2:
+- Phone: registered phone number
+- Password: ""
+```
+
+- **Steps and expected results** (one action or result per line, written in plain business sentences):
+  - JSON example (steps): `Enter a registered phone number and a wrong password\nClick the "Login" button`
+  - JSON example (expected): `The login API returns failure\nThe page shows "Incorrect account or password" and does not establish a login session`
+  - Display-type expected result example: `The list information displays correctly and matches the data source` (put requirement-defined special rules such as masking or status badges on a separate line).
+- **Case Source example**: `PRD 3.4.1 Order List` or `login-flow-analysis.md Path P1\nlogin-flow-analysis.md Path P2 (merged by dedup)`.

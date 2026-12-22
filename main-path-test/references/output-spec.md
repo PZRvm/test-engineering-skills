@@ -1,46 +1,72 @@
-# 输出格式与字段填写规范
+# Output Format and Field Rules
 
-## 一、《`<项目名>_主路径测试点.md`》固定 4 板块
+> Read section 1 in Phase 2 and section 2 in Phase 3. All descriptive text in `.md` and `.xlsx` files follows the plain-language and one-item-per-line list rules in the main file.
 
-1. **上线验收范围声明**
-   - 明确列出「本次上线前必保范围」与「明确暂缓至上线后二期细化的范围」，便于产品与研发对齐。
+## 1. Fixed 4 sections of `<project>_main-path-test-points.md`
 
-2. **全局主路径总览图**
-   - 使用一张 `mermaid flowchart LR` 展示 `M1..Mn` 之间的先后依赖与数据流向。
+1. **Release acceptance scope statement**
+   - List "Must-pass scope for this release" and "Scope deferred to phase 2" separately, with one bullet item per line:
 
-3. **分路径泳道流程图与测试点表（`M1..Mn` 逐节展开）**
-   - 每节标题下方注明对应独立 Excel 文件名：
-     `> 对应测试用例文档：<编号>_<主路径简称>_主路径测试用例.xlsx`
-   - 每条主路径绘制一张 Mermaid 流程图（`flowchart TD` 或 `flowchart LR`）：
-     - 跨角色或跨端时使用 `subgraph` 划分泳道；
-     - 正向主干使用实线箭头 `-->`；
-     - 上线致命门禁分支使用虚线箭头 `-.门禁.->`。
-   - 流程图下方紧跟测试点表，固定表头：
-     `测试点编号 | 类型 | 涉及角色与端 | 核心验证目标 | PRD 依据`
-   - 测试点编号固定格式：`MP-M1-01`、`MP-M1-02`…（按路径编号递增）。
+   ```markdown
+   **Must-pass scope for this release**:
+   - Content created, approved, and published in the admin console displays consistently on the storefront
+   - Unreviewed drafts and rejected content never appear on the storefront
 
-4. **上线前待确认项汇总表**
-   - 固定表头：`编号 | 关联路径 | 待确认项 | 说明`（编号 `Q1`、`Q2`…）。
-   - 无待确认项时写明：「本次主路径分析无阻塞性待确认项」。
+   **Scope deferred to phase 2**:
+   - Single-field character length and format boundaries
+   - Multi-condition list filter combinations, reset, and paging
+   ```
+
+2. **Global main path overview diagram**
+   - Use one `mermaid flowchart LR` to show the order dependencies and data flow between `M1..Mn`.
+
+3. **Per-path swimlane flowcharts and test point tables (one section per path, `M1..Mn`)**
+   - Under each section title, note the matching standalone Excel file name:
+     `> Test case document: <code>_<short_name>_main-path-test-cases.xlsx`
+   - Draw one Mermaid flowchart per main path (`flowchart TD` or `flowchart LR`):
+     - Use `subgraph` to divide swimlanes when roles or platforms differ;
+     - The positive trunk uses solid arrows `-->`, and release-critical gate branches use dotted arrows `-.gate.->`.
+   - Directly below the flowchart, add the test point table with IDs `MP-M1-01`, `MP-M1-02`, … (use `<br>` line breaks for parallel items in a cell; never pack them onto one line):
+
+   ```markdown
+   | Test Point ID | Type | Roles & Platforms | Core Verification Goal | PRD Basis |
+   |---|---|---|---|---|
+   | MP-M1-01 | Positive | Maintainer (Admin)<br>Reviewer (Admin)<br>User (Storefront) | Content created, approved, and published in the admin console appears consistently in the storefront list and detail pages | PRD 2.1 Content Management<br>PRD 3.1 Review and Publish |
+   | MP-M1-02 | Negative (Gate) | Maintainer (Admin)<br>User (Storefront) | Drafts and rejected content do not appear in the storefront list or detail pages | PRD 3.1 Review and Publish |
+   ```
+
+4. **Pre-release open questions table**
+   - Fixed header: `ID | Related Path | Question | Notes` (IDs `Q1`, `Q2`, …; use `<br>` or separate rows for parallel items inside a cell).
+   - When there are no open questions, write: `No blocking open questions from this main path analysis.`
 
 ---
 
-## 二、独立 Excel 业务字段与数据规范
+## 2. Standalone Excel business fields and data rules
 
-工作簿结构、工作表名称、10/11 列名及单元格样式均由 `scripts/build_main_path_xlsx.py` 与 `assets/main-path-example.json` 定义，构建 JSON 时遵守以下业务规则：
+The workbook structure and column names are defined by `scripts/build_main_path_xlsx.py` and `assets/main-path-example.json`. Follow these business rules when building the JSON:
 
-- **文件命名**：`<编号>_<主路径简称>_主路径测试用例.xlsx`（如 `M1_基础主数据建档与多角色鉴权_主路径测试用例.xlsx`）。
-- **模块**：填 `<编号>-<主路径简称>`（如 `M3-设备借还闭环`），严禁包含 `/`。
-- **优先级**：仅填 `P0`（正向主干闭环）与 `P1`（上线致命门禁逆向）；禁止将单点展示或筛选细节设为 `P0`。
-- **分类**：仅填 `正向` 或 `逆向`。
-- **是否自动化**：仅填 `接口`、`浏览器`、`接口 + 浏览器`、`人工` 之一；涉及手机实机物理扫码、现场拍照或强人工视觉/弹窗交互的标 `人工`。
-- **用例来源**：精准回溯至流程图文档与测试点编号，例如 `<项目名>_主路径测试点.md MP-M3-01`。
-- **双向覆盖**：`测试点.关联用例编号` 与 `测试用例.用例编号` 必须双向全覆盖、互不孤儿（脚本自动校验）。
-- **数据强串联**：在 `前置条件` 与 `测试数据` 中显式引用上游路径创建的对象（如「已完成 TC-MP-01 创建的普通空闲设备」），使用概括性业务描述，不硬编码假手机号或假编号。
-- **多组与单组数据格式**：
-  - 多组数据：按 `组1（场景）：` + `- 字段名: 值` 分行编写；
-  - 仅一组数据：省略组号前缀，直接以 `- 字段名: 值` 分行编写。
-- **单元格分隔与步骤表达**（脚本正则联合校验）：
-  - 并列内容一律用 `\n` 换行，严禁残留中文分号 `；`；
-  - `测试步骤` 只写具体操作动作，展示、提示与状态校验归入 `预期结果`，禁用空壳动词（如 `观察`、`查看页面响应`、`核对`）及机械数据占位前缀（如 `按测试数据设定的`、`输入测试数据设定的`、`调整至测试数据设定的`）；
-  - 真实 UI 文案统一用 `「」` 标出，连续动作间用中文逗号，顿号仅用于并列词语。
+- **File naming**: `<code>_<short_name>_main-path-test-cases.xlsx` (e.g. `M1_Base Data Setup and Multi-Role Authorization_main-path-test-cases.xlsx`).
+- **Module**: fill in `<code>-<short_name>` (e.g. `M3-Device Borrow-and-Return Closed Loop`). Never include `/`.
+- **Priority**: only `P0` (positive trunk closed loop) and `P1` (release-critical gate, negative). Never set single-point display or filter details to `P0`.
+- **Category**: only `Positive` or `Negative`.
+- **Automation**: only one of `API`, `Browser`, `API + Browser`, `Manual`. Mark `Manual` for real-device QR scanning, on-site photo capture, or strongly manual visual/pop-up interaction.
+- **Case Source**: trace precisely back to the flowchart document and test point ID, e.g. `<project>_main-path-test-points.md MP-M3-01`.
+- **Two-way coverage**: `Test Points.Linked Case IDs` and `Test Cases.Case ID` must cover each other completely, with no orphans on either side.
+- **Upstream object references**: reference objects created by upstream paths with general business descriptions (e.g. "the idle device created in TC-MP-01"). Never hard-code fake phone numbers or fake IDs.
+- **One item per line in cells and format examples**: put every bullet item (`-`, `*`, numbered lists, `•`) and parallel item on its own line; use `\n` in JSON for line breaks inside Excel cells (never Chinese `；`; ASCII `;` is ordinary English punctuation and stays as is).
+
+```text
+Test steps (one step per line):
+1. Maintainer signs in to the admin console, fills in required fields, and clicks "Save draft"
+2. Reviewer opens the pending record, clicks "Approve", and clicks "Publish"
+3. Storefront user opens the matching list page and enters the record detail page
+
+Multiple data groups (group heading and fields on separate lines):
+Group 1 (draft):
+- Record A: a business record in draft status
+Group 2 (rejected):
+- Record B: a business record in rejected status
+
+Single data group (omit the group prefix, one item per line):
+- Content record: a valid business record with all required fields completed
+```

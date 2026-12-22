@@ -1,60 +1,68 @@
 ---
 name: test-case-creator
-description: 全量/精细化功能测试点与测试用例设计、评审去重及 12 列 .xlsx 生成；不用于自动化脚本、单元测试或单纯缺陷分析。
+description: Design and review (deduplicate) comprehensive or fine-grained functional test points and test cases, and generate a 12-column .xlsx workbook. Not for automation scripts, unit tests, or pure defect analysis. / 全量/精细化功能测试点与测试用例设计、评审去重及 12 列 .xlsx 生成；不用于自动化脚本、单元测试或单纯缺陷分析。
 disable-model-invocation: true
 ---
 
-# 功能测试用例设计
+# Functional Test Case Design
 
-## 执行阶段
+Turn requirement materials into reviewed, deduplicated functional test points and executable test cases, producing a standard 3-sheet Excel workbook strictly across three ordered phases.
 
-### Phase 1: 任务分流与需求基线
+## Language / 语言
 
-1. **任务分流**：仅要求评审已有用例、提示词或规范时，只输出修改、补充、合并或删除建议并结束，不创建用例文件。
-2. **全量读图读文**：完整读取文字、导图、原型与截图（禁止仅看缩略图）；截图中的示例值与现网表现仅作线索，未经需求确认不升级为规则。
-3. **冲突裁决**：按 `用户当前明确指令 > 后续修正规则 > PRD正文 > 思维导图 > 原型/截图` 解决冲突。
-4. **提取基线**：
-   - 入口与权限：功能入口、角色/权限、前置状态、主流程及批量流程。
-   - 规则与结果：字段必填性、枚举与默认值、唯一性、数量/格式限制、状态迁移、成功及显式异常结果。
+Deliver in the user's language and follow exactly one instruction set. 按用户语言交付，两套指令只加载并执行一套。
 
-5. **退出标准**：影响主流程预期的冲突或缺失已向用户确认；其余暂不影响设计的疑问标记为“待确认”，不自行补成规则。
+- **中文**：用户用中文提问或要求中文产物时，停止阅读本文件，改为读取并执行 [SKILL.zh-CN.md](SKILL.zh-CN.md)（配套 `references/*.zh-CN.md`、`assets/*.zh-CN.json`，脚本加 `--lang zh-CN`），不要执行下文的英文指令。
+- **English**: continue below. Scripts default to English.
 
-### Phase 2: 编写测试点与实质评审
+The language follows the user's own messages, not the language of the PRD, screenshots, or other materials. An explicit language request from the user wins.
+语言以用户本人消息为准，不按 PRD、截图等材料的语言判断；用户明确指定语言时以其为准。
+In either language, copy real UI copy and field names from the product verbatim. 无论哪种语言，产品内真实 UI 文案与字段名一律照抄原文。
 
-1. **编写测试点**：每条显式功能、主流程与业务规则至少对应一个测试点，标明“正向/逆向”及需求依据。
-2. **执行实质评审**（逐条给出评审结论）：
-   - **补充**：为未覆盖的显式需求新增测试点。
-   - **合并**：同入口、同校验规则且预期结果完全相同的等价组合并入单用例多组数据，不混并独立边界。
-   - **步骤覆盖去重**：同一页面、入口与操作序列下，若一例执行步骤完全覆盖另一例，只保留覆盖用例；将被覆盖用例的独有断言、入口或数据差异并入覆盖用例，并列填写“用例来源”。
-   - **删除**：剔除无需求依据、重复、过度拆分或明确排除项。
-3. **链路核对**：将被去除用例关联的测试点改指覆盖用例，并在 `需求与评审` 记录去重明细。
+## Execution Phases
 
-4. **退出标准**：全部显式需求已覆盖，零孤儿“保留”测试点，零步骤完全覆盖的重复用例。
+### Phase 1: Task Triage and Requirement Baseline
 
-### Phase 3: 用例转换与 Excel 交付
+1. **Task triage**: when the user only asks to review existing test cases, prompts, or specifications, output add, merge, and delete suggestions only, then stop. Do not create case files.
+2. **Read all text and images**: read all text, mind maps, prototypes, and original images in full. Sample values and live-system behavior seen in screenshots are clues only and are never promoted to rules without requirement confirmation.
+3. **Conflict arbitration**: resolve conflicts in this order: `explicit current user instruction > later corrections > PRD body > mind map > prototype/screenshot`.
+4. **Extract the baseline**:
+   - Entry and permissions: feature entries, roles/permissions, preconditions, the main flow, and batch flows.
+   - Rules and results: field requiredness, enums and defaults, uniqueness, quantity/format limits, state transitions, and success and explicit failure results.
 
-1. **按需加载**：读取 [design-rules.md](references/design-rules.md)，获取材料形态粒度、边界收敛、P0–P4 优先级、4 枚举自动化、冒烟判定及数据格式细则。
-2. **构建输入**：按 [example-cases.json](assets/example-cases.json) 结构生成 `需求与评审`、`测试点` 与 `测试用例` JSON 数据。
-3. **脚本生成与门禁**：
+- **Exit criteria**: all materials have been read, conflicts or gaps that affect main-flow expectations have been clarified with the user (or confirmed there are no blockers), and non-blocking questions are recorded as open questions. While any blocker remains unclarified, stay in Phase 1.
+
+### Phase 2: Write Test Points and Review Them Substantively
+
+1. **Write test points**: every explicit feature, main flow, and business rule maps to at least one test point, labeled "Positive" or "Negative" with its requirement basis.
+2. **Review substantively** (give a verdict for every test point):
+   - **Add**: new test points for uncovered explicit requirements.
+   - **Merge**: equivalent combinations with the same entry, the same validation rule, and identical expected results are merged into one case with multiple data groups. Never merge independent boundaries.
+   - **Step-coverage dedup**: under the same page, entry, and operation sequence, when one case's steps fully cover another case's, keep only the covering case. Fold the covered case's unique assertions, entries, or data differences into the covering case and list them under "Case Source".
+   - **Delete**: remove items with no requirement basis, duplicates, over-split items, and explicitly excluded items.
+3. **Link check**: repoint the test points of removed cases to the covering case, and record the dedup details in `Requirements & Review`.
+
+- **Exit criteria**: all explicit requirements are covered, zero orphaned "Keep" test points remain, and zero duplicate cases are fully covered by another case's steps.
+
+### Phase 3: Convert to Cases and Deliver Excel
+
+1. **Load on demand**: read [design-rules.md](references/design-rules.md) for granularity by material type, boundary convergence, priority, automation, smoke criteria, and data format examples.
+2. **Build the input**: generate the `Requirements & Review`, `Test Points`, and `Test Cases` JSON data following the structure of [example-cases.json](assets/example-cases.json).
+3. **Script generation and quality gate**:
 
    ```bash
    python3 scripts/build_test_case_xlsx.py <input.json> -o <output.xlsx>
    ```
 
-4. **退出标准**：脚本输出 `Quality gate PASSED!`，并预览确认关键工作表无截断或错位。
+- **Exit criteria**: the script prints `Quality gate PASSED!` (exit code `0`), and a spot check confirms the key worksheets have no truncation or misalignment.
 
-## 核心纪律
+## Core Discipline
 
-- **严守需求边界**：仅覆盖需求或用户明确声明的规则，绝不扩展未声明的字符格式、唯一性、防抖、安全注入、技术故障或数值边界。
-- **材料结构优先**：材料给出 xmind 组合、流程图、状态机或判定表时，按结构单元逐一建例，预期相似也不合并。
-- **动检分离**：`测试步骤`只写具体操作动作，展示、提示与状态校验统一写入`预期结果`，禁用“观察/查看页面响应”等空壳动词。
-- **数据概括且自然衔接**：`前置条件`与`测试数据`使用概括性描述（不含具体值），`测试步骤`自然表达输入意图，禁用“按/输入/调整至测试数据设定的……”机械前缀。
-- **短句与规范标点**：标题与前置条件用主谓宾短句直指业务目标，真实 UI 文案用 `「」` 标出；分句使用中文逗号，顿号仅用于并列词语。
-- **单点聚焦与概括预期**：单条用例聚焦单一核心验证点；列表/详情展示类预期写概括性目标，仅单点需求明确定义的特殊展示规则。
-- **来源可追溯与分号换行**：`用例来源`按“文件名 + 节点定位”填写并保留并入的去重来源；单元格内并列项用 `；` 分隔，由构建脚本自动转为换行。
-
-## 按需参考与工具
-
-- [design-rules.md](references/design-rules.md)：材料形态粒度、收敛规则、优先级、自动化与冒烟判定、数据格式细则。
-- [build_test_case_xlsx.py](scripts/build_test_case_xlsx.py)：生成标准 3-Sheet（`需求与评审`、`测试点` 10 列、`测试用例` 12 列）工作簿并执行全量质量校验。
-- [example-cases.json](assets/example-cases.json)：标准 JSON 输入样例。
+- **Stay within requirement boundaries**: cover only rules stated in the requirements or explicitly declared by the user. Never extend to undeclared format, uniqueness, debounce, security, or technical failure checks.
+- **Follow the material's structure**: when the material provides a mind-map combination, flowchart, state machine, or decision table, create cases unit by unit along that structure. Do not merge even when expectations look similar.
+- **Separate actions from checks**: `Test Steps` contain only concrete operations. Display, prompts, and state checks all go into `Expected Result`. Empty-shell verbs such as "observe" or "view the page response" are forbidden.
+- **General data, natural flow**: `Preconditions` and `Test Data` use general descriptions (no concrete values). `Test Steps` express the input intent naturally. Mechanical prefixes such as "enter the test data defined in…" are forbidden.
+- **Plain language and punctuation**: write test points, case titles, and preconditions in short, direct subject-verb-object sentences that non-QA teammates can understand. Preserve requirement facts, terms, actors, and numbers without changing the original claim. Strip filler, nominalization, translationese, and invented jargon or abbreviations. Put real UI copy in double quotes. Use English punctuation only: commas between clauses and between parallel items, never `，` `、` `；` or `「」`.
+- **Single focus, general expectations**: each case focuses on one core verification point. For list/detail display expectations, write the general goal, and call out special display rules only where a single-point requirement defines them.
+- **One item per line for bulleted lists**: in deliverables (Excel cells, review notes, etc.), put every bullet item (`-`, `*`, numbered lists, `•`, etc.) and parallel item on its own line; never pack them onto one line. Use `\n` in JSON for line breaks inside Excel cells (never Chinese `；`; ASCII `;` is ordinary English punctuation and stays as is).
+- **Traceable sources**: fill `Case Source` with "file name + node location" and keep merged dedup sources listed one per line. `Module` is automatically trimmed to the segment after the last `/` by the script.

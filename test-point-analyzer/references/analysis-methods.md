@@ -1,85 +1,107 @@
-# 测试点建模方法与汇总规范
+# Test Point Modeling Methods and Summary Rules
 
-按功能类型按需读取对应章节；所有描述遵守主文件的核心纪律（动检分离、自然数据、短句精炼）。
+Read the section for each feature type on demand. All descriptive text in `.md` and `.xmind` files follows the plain-language and one-item-per-line list rules in the main file.
 
 ---
 
-## 1. 表单测试点分析
+## 1. Form test point analysis
 
-有输入字段且需提交校验的功能按表单分析；结果全部写入 XMind，**不生成任何表单分析 Markdown**。
+Analyze a feature as a form when it has input fields and submit validation. Write all results into XMind.
 
-### 1.1 层级结构
+### 1.1 Hierarchy
 
-- **多字段表单**：`功能 → 分析／组合`
-  - `分析`：`字段 → 正向／逆向 → 测试点`
-  - `组合`：`正向／逆向 → 组合节点`
-- **单字段表单**：省略 `分析／组合`，直接 `功能 → 正向／逆向 → 测试点`。
+- **Multi-field form**: `Feature → Analysis/Combinations`
+  - `Analysis`: `Field → Positive/Negative → Test points`
+  - `Combinations`: `Positive/Negative → Combination nodes`
+- **Single-field form**: omit `Analysis/Combinations` and go directly `Feature → Positive/Negative → Test points`.
 
-### 1.2 逐字段分析规则
+### 1.2 Per-field analysis rules
 
-1. **上下限约束**（数值、长度、日期、数量等）按边界值分析：`min-1`、`min`、`min+1`、中间值、`max-1`、`max`、`max+1`。
-   - 按字段最小允许精度取相邻值（如天数为整数则取 `89 / 90 / 91`）。
-   - 仅单侧限制（如“最多 100 字”）时只取该侧边界附近值。
-   - 跳过不存在的取值（如无效日期），并对重复语义去重（如 `min=0` 时 `min-1` 与负数仅留一条）。
-2. **无数值边界、仅有业务规则**的字段（如“手机号须已注册”）：仅依 PRD 规则提取正向与逆向点，不虚构长度或格式边界。
-3. **归类原则**：边界点直接归入「正向」或「逆向」（如 `90 天` 归正向、`91 天` 归逆向），不单设「边界」分类。
+1. **Upper and lower bounds** (number, length, date, quantity, etc.): apply boundary value analysis with `min-1`, `min`, `min+1`, a middle value, `max-1`, `max`, and `max+1`.
+   - Take neighboring values at the field's smallest allowed precision (e.g. if days are integers, use `89 / 90 / 91`).
+   - With a one-sided limit only (e.g. "at most 100 characters"), take values near that boundary only.
+   - Skip values that do not exist (e.g. invalid dates) and deduplicate repeated semantics (e.g. when `min=0`, keep only one of `min-1` and a negative number).
+2. **Fields with business rules only** (e.g. "the phone number must be registered"): extract positive and negative points directly from the PRD rule.
+3. **Classification**: boundary points go directly under "Positive" or "Negative" (e.g. `90 days` is positive and `91 days` is negative). There is no separate "Boundary" category.
 
-### 1.3 组合与节点格式
+### 1.3 Combination and node format
 
-1. **正向组合**：基础组数等于各字段正向点数量的最大值；第 n 组取各字段第 n 个正向点，无第 n 点的字段补常规有效值，确保每个正向点至少覆盖一次。
-2. **条件依赖正向补全**：字段存在显示或校验依赖时，在触发条件生效下额外补全依赖字段全部正向点（如选「企业用户」后覆盖信用代码的全部正向点）。
-3. **逆向组合**：每个逆向点单独成组，其余字段取常规有效值；条件显示字段的逆向点须在其出现条件下覆盖。
-4. **组合节点格式**：首行为简短结果概括，其后每行 `- 字段：取值`（JSON 中用 `\n` 换行），不写详细操作步骤或冗长预期：
+1. **Positive combinations**: the base number of groups equals the largest number of positive points across fields. Group n takes the n-th positive point of each field, filling in a regular valid value for fields without an n-th point, so that every positive point is covered at least once.
+2. **Completing positive points under conditional dependencies**: when a field's display or validation depends on a condition, cover all positive points of the dependent fields under the triggering condition (e.g. after selecting "Enterprise user", cover every positive point of the credit code).
+3. **Negative combinations**: each negative point forms its own group while the other fields take regular valid values. Negative points of conditionally displayed fields must be covered under the condition that displays them.
+4. **Combination node format**: the first line states the business result in a short direct sentence, followed by one `- Field: value` per line (use `\n` for line breaks in JSON). Do not write detailed steps or lengthy expectations:
 
 ```text
-登录成功
-- 手机号：系统已注册手机号
-- 密码：正确密码
+Login succeeds
+- Email: a registered email
+- Password: correct password
 ```
 
 ---
 
-## 2. 流程测试点分析
+## 2. Flow test point analysis
 
-输出独立文件 `<功能点>-流程分析.md`，XMind 对应功能节点仅写 `详见 <功能点>-流程分析.md`。
+Output file: `<feature>-flow-analysis.md`.
 
-- 使用 **Mermaid `flowchart`** 绘制流程图，附节点/分支图示说明及逐条可测试路径。
-- 覆盖 PRD 明确的正常路径、失败分支、返回、重试与循环。
-- **循环收敛**：可重复循环只列「不重试」与「重试一次」两条路径，并注明后续重复遵循同一规则。
-- 每条路径写明前置条件、触发动作与预期结果，不扩展为详细测试用例。
+- Draw the flow with a **Mermaid `flowchart`**, add node/branch descriptions and testable paths, and cover the normal paths, failure branches, returns, retries, and loops stated explicitly in the PRD.
+- **Loop convergence**: for a repeatable loop, list only the "no retry" and "retry once" paths, and note that further repeats follow the same rule.
+- Put preconditions, triggering action, and expected result on separate lines for each path (do not expand into detailed test cases). Format example:
 
----
-
-## 3. 条件组合测试点分析（判定表）
-
-输出独立文件 `<功能点>-条件组合分析.md`，XMind 对应功能节点仅写 `详见 <功能点>-条件组合分析.md`。
-
-- 明确列出**条件桩**（影响结果的输入或状态）、**动作桩**（系统执行的动作）与规则编号。
-- **全集与裁剪**：先列出全部多值条件的**笛卡尔全集**，逐条标注不可达组合及原因；再输出**剔除不可达后的最终判定表**，每条规则对应一个可测试点。
-- 若 PRD 无法判定某组合是否可达或应执行何动作，暂停该部分并在 Phase 1 或 `待确认项.md` 向用户澄清。
+```markdown
+### Path P1: Submit order and complete payment
+- Preconditions: account is signed in, cart contains valid items
+- Triggering action: submit the order, click "Pay now", and complete payment
+- Expected result:
+  - Order status changes to "To be shipped"
+  - Page shows the payment confirmation screen and order number
+```
 
 ---
 
-## 4. 状态切换测试点分析
+## 3. Condition combination test point analysis (decision table)
 
-输出独立文件 `<功能点>-状态切换分析.md`，XMind 对应功能节点仅写 `详见 <功能点>-状态切换分析.md`。
+Output file: `<feature>-condition-combination-analysis.md`.
 
-- 使用 **Mermaid `stateDiagram`** 绘制状态机图，逐条列出允许的状态迁移。
-- 每条迁移按 `触发条件 → 操作/迁移路径 → 简要预期` 描述。
-- 仅分析 PRD 明确定义的迁移，不设计未定义的非法状态切换。
+- Define **condition stubs** (inputs or states that affect the result) and **action stubs** (actions the system performs) one per line first, then provide rule numbers and the decision table. Do not guess reachability or actions left unanswered across the full PRD; put them into blocking clarifications or open questions.
+- **Full set and pruning**: first list the **Cartesian product** of all multi-valued conditions, marking each unreachable combination with the reason. Then output the **final decision table with unreachable combinations removed**, where each rule maps to one testable point.
+- Condition and action stub format example (one item per line):
+
+```markdown
+- Condition stubs:
+  - C1: User tier (Regular / VIP)
+  - C2: Order amount (under 100 / 100 or more)
+- Action stubs:
+  - A1: Free shipping
+  - A2: Charge standard shipping fee
+```
 
 ---
 
-## 5. `待确认项.md` 规范
+## 4. State transition test point analysis
 
-所有 `.xmind` 与分析 `.md` 生成后，在同目录生成并维护唯一汇总文件 `待确认项.md`。
+Output file: `<feature>-state-transition-analysis.md`.
 
-- **有待确认项**：汇总各分析 `.md` 中的「待确认」条目（纯现状备注不入表），逐条等价对应、不增不漏；编号从 `Q1` 起连续递增且全表唯一，「来源」填原文件名，「回复」初始统一填 `（待回复）`：
+- Draw the state machine with a **Mermaid `stateDiagram`** and list the allowed state transitions defined explicitly in the PRD one by one.
+- Put trigger condition, action, and expected result on separate lines for each transition. Format example:
 
-| 编号 | 来源 | 待确认问题 | 回复 |
+```markdown
+- M1 (Pending Payment → Cancelled)
+  - Trigger condition: order is in "Pending Payment" status
+  - Action: click "Cancel order" and confirm
+  - Expected result: order status changes to "Cancelled", inventory is released
+```
+
+---
+
+## 5. `open-questions.md` rules
+
+After all `.xmind` files and analysis `.md` files are generated, create the single summary file `open-questions.md` in the same directory.
+
+- **With open questions**: collect only the "open question" entries from each analysis `.md` that remain unanswered across the full PRD and affect expected results (exclude items answered elsewhere in the PRD and plain status notes), one-to-one, adding none and missing none. Number them `Q1`, `Q2`, … consecutively and uniquely. "Source" is the original file name, and "Reply" is initially set to `(Pending reply)`. Split entries containing multiple parallel sub-questions into separate numbered rows (or use `<br>` line breaks inside the cell); never pack them onto one line:
+
+| ID | Source | Question | Reply |
 |---|---|---|---|
-| Q1 | 下单-流程分析.md | 支付超时时间是多少分钟？ | （待回复） |
-| Q2 | 订单-状态切换分析.md | 已取消订单是否允许恢复？ | （待回复） |
+| Q1 | order-flow-analysis.md | How many minutes is the payment timeout? | (Pending reply) |
+| Q2 | order-state-transition-analysis.md | Can a cancelled order be restored? | (Pending reply) |
 
-- **无待确认项**：仍须生成 `待确认项.md`，正文写明 `本次分析无待确认项`。
-- **闭环更新**：用户填写回复后，按回复修订对应测试点，并同步更新原分析 `.md` 与 `待确认项.md`。
+- **Without open questions**: still generate `open-questions.md` with the body `No open questions from this analysis.`

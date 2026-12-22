@@ -1,38 +1,38 @@
 {
-  "root": "示例应用登录",
+  "root": "Sample App Login",
   "children": [
     {
-      "title": "邮箱登录",
+      "title": "Email login",
       "children": [
         {
-          "title": "分析",
+          "title": "Analysis",
           "children": [
             {
-              "title": "邮箱",
+              "title": "Email",
               "children": [
-                { "title": "正向", "children": [{ "title": "使用已注册邮箱" }] },
-                { "title": "逆向", "children": [{ "title": "不填写邮箱" }] }
+                { "title": "Positive", "children": [{ "title": "Use a registered email" }] },
+                { "title": "Negative", "children": [{ "title": "Leave the email empty" }] }
               ]
             },
             {
-              "title": "密码",
+              "title": "Password",
               "children": [
-                { "title": "正向", "children": [{ "title": "使用正确密码" }] },
-                { "title": "逆向", "children": [{ "title": "不填写密码" }, { "title": "使用错误密码" }] }
+                { "title": "Positive", "children": [{ "title": "Use the correct password" }] },
+                { "title": "Negative", "children": [{ "title": "Leave the password empty" }, { "title": "Use a wrong password" }] }
               ]
             }
           ]
         },
         {
-          "title": "组合",
+          "title": "Combinations",
           "children": [
             {
-              "title": "正向",
-              "children": [{ "title": "登录成功\n- 邮箱：已注册邮箱\n- 密码：正确密码" }]
+              "title": "Positive",
+              "children": [{ "title": "Login succeeds\n- Email: registered email\n- Password: correct password" }]
             },
             {
-              "title": "逆向",
-              "children": [{ "title": "登录失败\n- 邮箱：已注册邮箱\n- 密码：错误密码" }]
+              "title": "Negative",
+              "children": [{ "title": "Login fails\n- Email: registered email\n- Password: wrong password" }]
             }
           ]
         }

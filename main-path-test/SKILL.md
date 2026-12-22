@@ -1,58 +1,73 @@
 ---
 name: main-path-test
-description: 端到端核心主路径上线前验收：基于 PRD 提取跨角色闭环主链路，产出 Mermaid 泳道图测试点 .md 与按流程拆分的 P0/P1 测试用例 .xlsx；不含单模块字段边界与判定表。
+description: Pre-release acceptance for end-to-end core main paths. Extract cross-role closed-loop main chains from the PRD and produce a Mermaid swimlane test point .md plus P0/P1 test case .xlsx files split by flow. Excludes single-module field boundaries and decision tables. / 端到端核心主路径上线前验收：基于 PRD 提取跨角色闭环主链路，产出 Mermaid 泳道图测试点 .md 与按流程拆分的 P0/P1 测试用例 .xlsx；不含单模块字段边界与判定表。
 disable-model-invocation: true
 ---
 
-# 上线前主路径测试设计
+# Pre-Release Main Path Test Design
 
-严格按三个阶段顺序推进，每阶段达到退出标准后方可进入下一阶段，严禁跨阶段抢跑。
+Extract the end-to-end core main paths and release-critical gates from the PRD, and advance strictly through the three phases in order. Enter the next phase only after the previous one meets its exit criteria.
 
-## 执行阶段
+## Language / 语言
 
-### Phase 1：全量读需与边界确认
+Deliver in the user's language and follow exactly one instruction set. 按用户语言交付，两套指令只加载并执行一套。
 
-1. 完整读取用户提供的 PRD、原型、截图与补充变更说明。
-2. 通过当前环境已授权工具读取在线文档正文及其内嵌画板/流程图；若无权访问，请用户导出文档或图像后再继续。
-3. 核对两项前置条件：未指定输出目录时先向用户确认；若存在决定主链路是否纳入首期的阻塞性歧义，先向用户确认，非阻塞疑问统一归入「上线前待确认项」。
+- **中文**：用户用中文提问或要求中文产物时，停止阅读本文件，改为读取并执行 [SKILL.zh-CN.md](SKILL.zh-CN.md)（配套 `references/*.zh-CN.md`、`assets/*.zh-CN.json`，脚本加 `--lang zh-CN`），不要执行下文的英文指令。
+- **English**: continue below. Scripts default to English.
 
-- **退出标准**：全部需求材料已读取，输出目录已锁定，影响主链路边界的阻塞歧义已全部澄清。
+The language follows the user's own messages, not the language of the PRD, screenshots, or other materials. An explicit language request from the user wins.
+语言以用户本人消息为准，不按 PRD、截图等材料的语言判断；用户明确指定语言时以其为准。
+In either language, copy real UI copy and field names from the product verbatim. 无论哪种语言，产品内真实 UI 文案与字段名一律照抄原文。
 
-### Phase 2：抽取主路径与产出流程图测试点
+## Execution Phases
 
-1. 按「角色 × 核心业务目标」横切出 3~8 条端到端主路径（`M1..Mn`），将公共基础建档或权限初始化设为首条数据底盘路径（`M1`）。
-2. 每条路径仅保留 `P0` 正向主干闭环与 `1~2` 个 `P1` 上线致命门禁（如未审核泄露、越权访问、异常状态绕过拦截），单路径 `1~5` 条、项目总计 `10~25` 条。
-3. 按需读取 [输出格式规范](references/output-spec.md)，在目标目录生成 `<项目名>_主路径测试点.md`。
-4. 若用户要求先评审测试点，必须等待用户明确确认后再进入 Phase 3。
+### Phase 1: Read All Requirements and Confirm Boundaries
 
-- **退出标准**：`<项目名>_主路径测试点.md` 已生成且 4 板块完整，如需评审已获得用户确认。
+1. Read the PRD, prototypes, screenshots, and supplementary change notes provided by the user in full.
+2. Read online document bodies and their embedded canvases/flowcharts through tools authorized in the current environment. If access is denied, ask the user to export the document or images before continuing.
+3. Check two preconditions: when no output directory is specified, confirm it with the user first; when a blocking ambiguity decides whether a main path belongs in the first release, confirm it with the user first, and collect non-blocking questions into "pre-release open questions".
 
-### Phase 3：拆分生成 Excel 与分档交付
+- **Exit criteria**: all requirement materials have been read, the output directory is fixed, and every blocking ambiguity that affects the main path boundary has been clarified (or confirmed there are none). While any item remains unconfirmed, stay in Phase 1.
 
-1. 参照 [示例数据结构](assets/main-path-example.json) 与 [输出格式规范](references/output-spec.md)，为每条主路径构建独立路径数据并写入 JSON。
-2. 在技能目录执行内置脚本，生成独立 `.xlsx` 并运行全部回读门禁校验：
+### Phase 2: Extract Main Paths and Produce the Flowchart Test Points
+
+1. Slice out 3–8 end-to-end main paths (`M1..Mn`) by "role × core business goal". Make the shared base data entry or permission initialization the first data-foundation path (`M1`).
+2. For each path, keep only the `P0` positive trunk closed loop and `1–2` `P1` release-critical gates (e.g. leakage of unreviewed content, unauthorized access, bypassing interception in an abnormal state): `1–5` items per path and `10–25` items in total per project.
+3. Read section 1 of [output-spec.md](references/output-spec.md) and generate `<project>_main-path-test-points.md` in the target directory.
+4. If the user asks to review the test points first, wait for the user's explicit confirmation before entering Phase 3.
+
+- **Exit criteria**: `<project>_main-path-test-points.md` has been generated with all 4 sections complete; if review was requested, it has been confirmed by the user.
+
+### Phase 3: Split into Excel Files and Deliver by Tier
+
+1. Following [main-path-example.json](assets/main-path-example.json) and section 2 of [output-spec.md](references/output-spec.md), build standalone path data for each main path and write it to JSON.
+2. Run the bundled script in the skill directory to generate standalone `.xlsx` files and run the read-back quality gates:
    ```bash
    python3 scripts/build_main_path_xlsx.py <input.json> -o <output_dir>
    ```
-3. 交付 `<项目名>_主路径测试点.md` 与全部独立 `.xlsx`，向用户说明分档执行顺序：先跑 `P0` 主干闭环 → 再跑 `P1` 致命门禁放行上线 → 上线后转二期单模块精细化补测。
+3. Deliver `<project>_main-path-test-points.md` and all standalone `.xlsx` files, and explain the tiered execution order to the user: run the `P0` trunk closed loop first → then run the `P1` critical gates to clear the release → after the release, move to phase 2 for fine-grained single-module supplementary testing.
 
-- **退出标准**：脚本输出 `Quality gate PASSED!` 且退出码为 `0`，全部产物已交付并附分档执行建议。
+- **Exit criteria**: the script prints `Quality gate PASSED!` (exit code `0`), all deliverables are handed over, and the tiered execution advice is attached.
 
-## 核心纪律
+## Core Discipline
 
-### 范围与边界
-- **唯一需求基线**：严格以 PRD 声明为准，禁止虚构未声明的业务规则、权限角色或字段限制。
-- **按闭环横切**：按“数据生产 → 状态流转 → 下游消费”串联主路径，禁止按菜单或页面竖切。
-- **一图一表**：每条主路径流程图独立生成 1 个 `<编号>_<主路径简称>_主路径测试用例.xlsx`，禁止多路径混装（除非用户明确要求合并）。
-- **数据强串联**：在 `前置条件` 与 `测试数据` 中显式引用 `M1` 等上游路径创建的业务对象，保障按序执行即可端到端跑通。
+### Scope and Boundaries
 
-### 编写与表达规范
-- **动检分离**：流程图节点与 `测试步骤` 只写具体操作动作，展示、提示与状态校验统一归入 `预期结果`。
-- **自然引用数据**：具体取值仅写入 `测试数据` 列，步骤中只自然表达输入意图。
-- **短句与标点**：标题、前置条件与测试点描述使用主谓宾短句直说，真实 UI 文案用 `「」` 标出；连续动作间用中文逗号，顿号仅用于并列词语。
-- **聚焦核心粒度**：单条用例聚焦一个核心闭环或门禁验证点，既不将多个独立边界塞成流水账，也不将异常拦截写成两步空壳。
+- **Single requirement baseline**: follow strictly what the PRD states. Never invent undeclared business rules, permission roles, or field limits.
+- **Slice by closed loop**: string main paths along "data production → state transition → downstream consumption". Never slice vertically by menu or page.
+- **One chart, one workbook**: each main path flowchart gets its own `<code>_<short_name>_main-path-test-cases.xlsx`. Never mix paths in one workbook by default.
+- **Chain the data**: reference the business objects created by upstream paths such as `M1` explicitly in `Preconditions` and `Test Data`, so executing in order runs end to end.
 
-### 三不测红线（全部写入「暂缓二期细化范围」）
-1. 单字段边界值与等价类（字符长度上下限、格式校验、单个必填项缺失组合）。
-2. 多条件笛卡尔判定表与复杂筛选组合（多筛选项两两组合、重置分页等）。
-3. 非阻断 UI 动效与边缘辅助功能（loading 动效、未修改禁用保存、横向滚动、空状态文案、导出样式、验证码倒计时节流）。
+### Writing Rules
+
+- **Separate actions from checks**: flowchart nodes and `Test Steps` state only concrete operations. Display, prompts, and state checks all go into `Expected Result`. Empty-shell verbs (e.g. `observe`, `view the page response`, `check against`) are forbidden.
+- **Natural data references**: put concrete values only in the `Test Data` column, and express only the input intent in `Test Steps`. Mechanical prefixes such as `enter the test data`, `per the test data`, and `from the test data` are forbidden.
+- **Plain language and punctuation**: write test points, case titles, and preconditions in short, direct subject-verb-object sentences that non-QA teammates can understand. Preserve PRD facts, terms, actors, and numbers without changing the original claim. Strip filler, nominalization, translationese, and invented jargon or abbreviations. Put real UI copy in double quotes. Use English punctuation only: commas between consecutive actions and clauses, never `，` `、` `；` or `「」`.
+- **One item per line for bulleted lists**: in `.md` test point sections and `.xlsx` cells, put every bullet item (`-`, `*`, numbered lists, `•`, etc.) and parallel item on its own line; never pack them onto one line. Use `\n` in JSON for line breaks inside Excel cells (never Chinese `；`; ASCII `;` is ordinary English punctuation and stays as is), and `<br>` or separate rows in Markdown table cells.
+- **Core granularity**: each case focuses on one core closed loop or gate verification point. Do not cram several independent boundaries into a running account, and do not write an interception case as a two-step shell.
+
+### Three "do not test" red lines (all go into "Scope deferred to phase 2")
+
+1. Single-field boundary values and equivalence classes (length limits, format validation, missing-required-field combinations).
+2. Multi-condition Cartesian decision tables and complex filter combinations (pairwise filter combinations, reset and paging, etc.).
+3. Non-blocking UI motion and edge helper features (loading animations, disabled Save when nothing changed, empty-state copy, export styling, verification code countdown throttling).

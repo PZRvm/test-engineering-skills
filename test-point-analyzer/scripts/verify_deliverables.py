@@ -40,6 +40,18 @@ DAWN_THEME_FILLS = {
 }
 PURE_WHITE_FILLS = ("#FFFFFF", "#FFF", "#FFFFFFFF")
 
+
+def dawn_reference():
+    """从 build_xmind.py 读取晨曦色板（DAWN 常量），校验与生成脚本同源。"""
+    import importlib.util
+    from pathlib import Path as _Path
+
+    script = _Path(__file__).with_name("build_xmind.py")
+    spec = importlib.util.spec_from_file_location("_dawn_build_xmind", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 # 任何语言都不允许产出的 Markdown：表单测试点只进 XMind。
 FORBIDDEN_MD_NAME_PARTS = ("表单分析", "form-analysis")
 
@@ -220,16 +232,33 @@ def check_dawn_theme(name, sheet, root, errors, loc):
     theme = sheet.get("theme")
     if not isinstance(theme, dict) or not theme.get("level3"):
         errors.append(t(loc, "err_theme_missing", name=name))
-    else:
-        detail = []
-        for cls_name, expected_fill in DAWN_THEME_FILLS.items():
-            props = (theme.get(cls_name) or {}).get("properties") or {}
-            if str(props.get("svg:fill", "")).upper() != expected_fill.upper():
-                detail.append(f"{cls_name}: {props.get('svg:fill')!r} != {expected_fill!r}")
-        if detail:
-            errors.append(t(loc, "err_theme_palette", name=name, detail="; ".join(detail)))
+        return
+    detail = []
+    for cls_name, expected_fill in DAWN_THEME_FILLS.items():
+        props = (theme.get(cls_name) or {}).get("properties") or {}
+        if str(props.get("svg:fill", "")).upper() != expected_fill.upper():
+            detail.append(f"{cls_name}: {props.get('svg:fill')!r} != {expected_fill!r}")
+    if detail:
+        errors.append(t(loc, "err_theme_palette", name=name, detail="; ".join(detail)))
+        return
+    # 逐节点校验：节点自身 style（或按层回退的主题色）必须等于 DAWN 层级色，
+    # 防止旧版只有 theme、节点仍带纯白或旧配色 style 的“伪晨曦”文件混过。
+    builder = dawn_reference()
     for depth, topic in walk_topics(root):
-        if is_pure_white(topic_fill(topic, depth, theme)):
+        style_props = (topic.get("style") or {}).get("properties") or {}
+        own_fill = style_props.get("svg:fill")
+        expected_fill = builder._topic_properties(min(depth, 3))["svg:fill"]
+        if isinstance(own_fill, str) and own_fill and own_fill != "inherited":
+            # 有节点级 style：填充必须是该层级的晨曦色，不能是纯白
+            if own_fill.upper() != expected_fill.upper() or is_pure_white(own_fill):
+                errors.append(t(loc, "err_topic_white", name=name,
+                                title=topic.get("title", "")))
+                break
+            continue
+        # 没有节点级 style：按层级取内嵌主题色，必须是晨曦层级色且不是纯白
+        fallback = topic_fill(topic, depth, theme)
+        if not isinstance(fallback, str) or is_pure_white(fallback) \
+                or fallback.upper() != expected_fill.upper():
             errors.append(t(loc, "err_topic_white", name=name, title=topic.get("title", "")))
             break
 

@@ -30,6 +30,16 @@ REQUIRED_XMIND_ENTRIES = (
     "content.xml",
 )
 
+# 新版 XMind 的配色内嵌在 content.json 的 sheet.theme 对象里；晨曦（Dawn）主题
+# 必须带完整层级色：根主题深暖橙、一级暖橙、二级杏黄、三级浅黄米色。
+DAWN_THEME_FILLS = {
+    "centralTopic": "#E86452",
+    "mainTopic": "#F2975A",
+    "subTopic": "#F7C05C",
+    "level3": "#FBE7B9",
+}
+PURE_WHITE_FILLS = ("#FFFFFF", "#FFF", "#FFFFFFFF")
+
 # 任何语言都不允许产出的 Markdown：表单测试点只进 XMind。
 FORBIDDEN_MD_NAME_PARTS = ("表单分析", "form-analysis")
 
@@ -81,6 +91,9 @@ LOCALES = {
         "err_no_root": "{name}: rootTopic is missing",
         "err_root_structure": "{name}: root topic structure must be org.xmind.ui.logic.right (current: {current})",
         "err_bad_ids": "{name}: empty or duplicate topic IDs",
+        "err_theme_missing": "{name}: the sheet has no embedded Dawn palette (theme object) in content.json",
+        "err_theme_palette": "{name}: the embedded Dawn theme is missing the color hierarchy: {detail}",
+        "err_topic_white": "{name}: topic '{title}' uses a pure white or unset fill; every node must carry the Dawn palette",
         "err_reference_missing": "{name}: the file referenced by 'See {ref}' does not exist in the output directory",
         "err_foreign_reference": "{name}: '{match}' is the Chinese reference form; English deliverables must use 'See <filename>.md'",
         "err_forbidden_xlsx": "Excel files are forbidden: {rel}",
@@ -123,6 +136,9 @@ LOCALES = {
         "err_no_root": "{name}: 缺少 rootTopic",
         "err_root_structure": "{name}: 根节点结构必须为 org.xmind.ui.logic.right（当前：{current}）",
         "err_bad_ids": "{name}: 存在空或重复的节点 ID",
+        "err_theme_missing": "{name}: content.json 的 sheet 缺少内嵌的晨曦配色（theme 对象）",
+        "err_theme_palette": "{name}: 内嵌晨曦配色缺少层级色值（{detail}）",
+        "err_topic_white": "{name}: 节点「{title}」仍是纯白或未设置填充色，所有节点都必须应用晨曦配色",
         "err_reference_missing": "{name}: 引用「详见 {ref}」对应的文件在输出目录不存在",
         "err_foreign_reference": "{name}: 引用写法「{match}」不符合中文规范，应写「详见 <文件名>.md」",
         "err_forbidden_xlsx": "禁止生成 Excel 文件：{rel}",
@@ -179,6 +195,55 @@ def collect_topics(topic):
     return items
 
 
+def topic_fill(topic, depth, theme):
+    """取节点实际生效的填充色：节点 style 优先，其次按层级取内嵌主题。"""
+    style_props = (topic.get("style") or {}).get("properties") or {}
+    fill = style_props.get("svg:fill")
+    if isinstance(fill, str) and fill and fill != "inherited":
+        return fill
+    cls_name = {0: "centralTopic", 1: "mainTopic", 2: "subTopic"}.get(depth, "level3")
+    props = ((theme or {}).get(cls_name) or {}).get("properties") or {}
+    return props.get("svg:fill")
+
+
+def is_pure_white(fill):
+    """纯白填充（含透明）在画布上等同 XMind 默认纯白节点。"""
+    if not isinstance(fill, str) or not fill:
+        return True
+    value = fill.upper()
+    return value in PURE_WHITE_FILLS or value.startswith("#FFFFFF") \
+        or value.startswith("#FFFFFFFF")
+
+
+def check_dawn_theme(name, sheet, root, errors, loc):
+    """校验 sheet 内嵌的晨曦主题与各节点填充色，拒绝纯白默认节点。"""
+    theme = sheet.get("theme")
+    if not isinstance(theme, dict) or not theme.get("level3"):
+        errors.append(t(loc, "err_theme_missing", name=name))
+    else:
+        detail = []
+        for cls_name, expected_fill in DAWN_THEME_FILLS.items():
+            props = (theme.get(cls_name) or {}).get("properties") or {}
+            if str(props.get("svg:fill", "")).upper() != expected_fill.upper():
+                detail.append(f"{cls_name}: {props.get('svg:fill')!r} != {expected_fill!r}")
+        if detail:
+            errors.append(t(loc, "err_theme_palette", name=name, detail="; ".join(detail)))
+    for depth, topic in walk_topics(root):
+        if is_pure_white(topic_fill(topic, depth, theme)):
+            errors.append(t(loc, "err_topic_white", name=name, title=topic.get("title", "")))
+            break
+
+
+def walk_topics(topic, depth=0):
+    """按深度优先顺序产出 (深度, 主题节点)。"""
+    yield depth, topic
+    for bucket in (topic.get("children") or {}).values():
+        if isinstance(bucket, list):
+            for child in bucket:
+                if isinstance(child, dict):
+                    yield from walk_topics(child, depth + 1)
+
+
 def check_xmind_files(out_dir, loc, errors):
     """校验 .xmind 文件可用性、向右逻辑图结构，返回提取的 (xmind_name, topics) 列表。"""
     xmind_files = sorted(
@@ -219,6 +284,7 @@ def check_xmind_files(out_dir, loc, errors):
         if any(not tid for tid in ids) or len(ids) != len(set(ids)):
             errors.append(t(loc, "err_bad_ids", name=xp.name))
 
+        check_dawn_theme(xp.name, sheets[0], root, errors, loc)
         parsed.append((xp.name, topics))
     return parsed
 

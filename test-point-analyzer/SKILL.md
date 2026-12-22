@@ -28,6 +28,7 @@ In either language, copy real UI copy and field names from the product verbatim.
 - **Plain language and punctuation**: state the business behavior being verified in short, direct subject-verb-object sentences that non-QA teammates can understand. Preserve PRD facts, terms, actors, and numbers without changing the original claim. Strip filler, nominalization, translationese, and invented jargon or abbreviations. Put real UI copy in double quotes. Use English punctuation only: commas between clauses and between parallel items, never `，` `、` `；` or `「」`.
 - **One item per line for bulleted lists**: in `.md` and `.xmind` deliverables, put every bullet item (`-`, `*`, numbered lists, `•`, etc.) and parallel item on its own line; never pack them onto one line. Use `\n` for multi-line XMind nodes in JSON, and `<br>` or separate rows in Markdown table cells.
 - **Delivery boundaries**: output only `<feature>.xmind`, the three analysis `.md` files (flow, condition combination, state transition), and `open-questions.md`. Never output a form-analysis `.md`, test cases, or Excel.
+- **Dawn palette is mandatory**: every generated `.xmind` must embed the real Dawn warm palette in the `theme` object of the sheet inside `content.json` (modern XMind stores theme styling inline in `content.json`, not in a separate `styles.xml`). The chart stays a right-logic chart (`structureClass` `org.xmind.ui.logic.right`). `build_xmind.py` writes the theme and each topic's style automatically, and `verify_deliverables.py` rejects any `.xmind` whose sheet lacks the theme object or that has a pure white or unstyled topic. Never hand-edit the palette to look like XMind's default black and white nodes.
 
 ## Phase 1: Read Everything and Clear Blockers
 
@@ -47,11 +48,13 @@ In either language, copy real UI copy and field names from the product verbatim.
 
 ## Phase 3: Generate Deliverables and Run Deterministic Checks
 
-1. Write the test point JSON following the structure of [example-tree.json](assets/example-tree.json), then run the script to generate the right-logic chart:
+1. Write the test point JSON following the structure of [example-tree.json](assets/example-tree.json), then run the script to generate the right-logic chart with the embedded Dawn palette:
 
 ```bash
 python3 scripts/build_xmind.py <tree.json> -o <output_dir>/<feature>.xmind
 ```
+
+   The script embeds the Dawn theme in `sheet.theme` of `content.json` and gives every topic a matching level style: root topic deep warm orange fill (`#E86452` to `#D95B43` gradient) with white rounded text, level-1 branches warm orange (`#F2975A`) with white text, level-2 branches apricot yellow (`#F7C05C`) with dark brown text, level-3 and deeper pale cream (`#FBE7B9` to `#FDF3DC`) with dark gray text; branch lines darken with the branch color family and no topic falls back to pure white. All colors live in the `DAWN` constant in `scripts/build_xmind.py`; keep that as the single source of truth.
 
 2. Write each analysis `.md` and `open-questions.md` into `<output_dir>` (see section 5 of [analysis-methods.md](references/analysis-methods.md) for the summary format).
 3. Run the delivery check script to catch missing references, forbidden files, and forbidden expressions:
@@ -62,4 +65,4 @@ python3 scripts/verify_deliverables.py <output_dir>
 
 4. If the check fails, fix the deliverables at the reported locations and rerun steps 1–3. After the user replies to `open-questions.md`, revise the matching test points, the original analysis `.md`, and `open-questions.md`, then rerun the check.
 
-**Exit criteria (Phase 3 → delivery)**: `verify_deliverables.py` prints `PASSED` (exit code `0`).
+**Exit criteria (Phase 3 → delivery)**: `verify_deliverables.py` prints `PASSED` (exit code `0`), which includes the embedded Dawn theme check and the pure-white topic check.

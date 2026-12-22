@@ -31,39 +31,6 @@ Each skill ships complete instructions in English and Chinese and follows the us
 - Scripts default to English and take `--lang en|zh-CN` for sheet names, headers, enum values, file names, gate expressions, and messages. When the flag is missing on input written in the other language, the scripts print a hint.
 - Real UI copy and field names are always copied verbatim from the product.
 
-## Run the Samples
-
-Run the following in this directory to generate and check the XMind, the main path Excel, and the functional test case Excel from the bundled sample data. Commands use macOS or Linux virtual environment paths.
-
-```bash
-mkdir -p demo-output/review demo-output/tp demo-output/main-path demo-output/tc
-cp requirement-reviewer/assets/requirement-baseline.md requirement-reviewer/assets/review-issues.md demo-output/review
-# The sample issue list cites evidence images that are not stored in this repository, so give each path a placeholder first
-python3 - <<'EOF'
-import pathlib, re
-root = pathlib.Path("demo-output/review")
-for path in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", (root / "review-issues.md").read_text(encoding="utf-8")):
-    (root / path).parent.mkdir(parents=True, exist_ok=True)
-    (root / path).touch()
-EOF
-python3 requirement-reviewer/scripts/verify_review.py demo-output/review
-
-python3 test-point-analyzer/scripts/build_xmind.py \
-  test-point-analyzer/assets/example-tree.json \
-  -o demo-output/tp/Sample-App-Login.xmind
-printf "No open questions from this analysis.\n" > demo-output/tp/open-questions.md
-python3 test-point-analyzer/scripts/verify_deliverables.py demo-output/tp
-
-python3 -m venv .venv
-.venv/bin/python -m pip install openpyxl
-.venv/bin/python main-path-test/scripts/build_main_path_xlsx.py \
-  main-path-test/assets/main-path-example.json \
-  -o demo-output/main-path
-.venv/bin/python test-case-creator/scripts/build_test_case_xlsx.py \
-  test-case-creator/assets/example-cases.json \
-  -o demo-output/tc/sample-test-cases.xlsx
-```
-
 ## Tests
 
 ```bash

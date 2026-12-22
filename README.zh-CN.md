@@ -31,40 +31,6 @@
 - 脚本默认输出英文，通过 `--lang en|zh-CN` 选择产物语言（表头、工作表名、枚举取值、文件名、禁用表达与提示信息）。中文输入漏传 `--lang zh-CN` 时，脚本会给出提示。
 - 产物里的真实 UI 文案与字段名始终照抄产品原文。
 
-## 运行示例
-
-在本目录执行以下命令，用随附的中文示例数据生成并校验 XMind、主路径 Excel 与功能测试用例 Excel。命令使用 macOS 或 Linux 的虚拟环境路径。
-
-```bash
-mkdir -p demo-output/review demo-output/tp demo-output/main-path demo-output/tc
-cp requirement-reviewer/assets/requirement-baseline.zh-CN.md demo-output/review/需求基线.md
-cp requirement-reviewer/assets/review-issues.zh-CN.md demo-output/review/需求评审问题清单.md
-# 示例问题清单引用的证据图不在仓库里，校验前先为每个路径放一个占位文件
-python3 - <<'EOF'
-import pathlib, re
-root = pathlib.Path("demo-output/review")
-for path in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", (root / "需求评审问题清单.md").read_text(encoding="utf-8")):
-    (root / path).parent.mkdir(parents=True, exist_ok=True)
-    (root / path).touch()
-EOF
-python3 requirement-reviewer/scripts/verify_review.py demo-output/review --lang zh-CN
-
-python3 test-point-analyzer/scripts/build_xmind.py \
-  test-point-analyzer/assets/example-tree.zh-CN.json \
-  -o demo-output/tp/示例应用登录.xmind --lang zh-CN
-printf "本次分析无待确认项。\n" > demo-output/tp/待确认项.md
-python3 test-point-analyzer/scripts/verify_deliverables.py demo-output/tp --lang zh-CN
-
-python3 -m venv .venv
-.venv/bin/python -m pip install openpyxl
-.venv/bin/python main-path-test/scripts/build_main_path_xlsx.py \
-  main-path-test/assets/main-path-example.zh-CN.json \
-  -o demo-output/main-path --lang zh-CN
-.venv/bin/python test-case-creator/scripts/build_test_case_xlsx.py \
-  test-case-creator/assets/example-cases.zh-CN.json \
-  -o demo-output/tc/示例测试用例.xlsx --lang zh-CN
-```
-
 ## 测试
 
 ```bash

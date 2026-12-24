@@ -30,19 +30,24 @@ REQUIRED_XMIND_ENTRIES = (
     "content.xml",
 )
 
-# 新版 XMind 的配色内嵌在 content.json 的 sheet.theme 对象里；晨曦（Dawn）主题
-# 必须带完整层级色：根主题深暖橙、一级暖橙、二级杏黄、三级浅黄米色。
-DAWN_THEME_FILLS = {
-    "centralTopic": "#E86452",
-    "mainTopic": "#F2975A",
-    "subTopic": "#F7C05C",
-    "level3": "#FBE7B9",
-}
-PURE_WHITE_FILLS = ("#FFFFFF", "#FFF", "#FFFFFFFF")
+# 原生晨曦（Dawn）六色集合与中心/画布规格（同时与 build_xmind.py 保持同源）
+DAWN_PALETTE = (
+    "#FF6B6B",
+    "#FF9F69",
+    "#97D3B6",
+    "#88E2D7",
+    "#6FD0F9",
+    "#E18BEE",
+)
+DAWN_MAP_FILL = "#ffffff"
+DAWN_CENTRAL_FILL = "#000000"
+DAWN_CENTRAL_TEXT = "#FFFFFF"
+DAWN_SUBTOPIC_ALPHA = "33"
+WHITE_TEXT_VALUES = ("#FFFFFF", "#FFF", "#FFFFFFFF")
 
 
 def dawn_reference():
-    """从 build_xmind.py 读取晨曦色板（DAWN 常量），校验与生成脚本同源。"""
+    """从 build_xmind.py 读取原生晨曦配色常量，校验与生成脚本同源。"""
     import importlib.util
     from pathlib import Path as _Path
 
@@ -51,6 +56,7 @@ def dawn_reference():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
 
 # 任何语言都不允许产出的 Markdown：表单测试点只进 XMind。
 FORBIDDEN_MD_NAME_PARTS = ("表单分析", "form-analysis")
@@ -104,8 +110,10 @@ LOCALES = {
         "err_root_structure": "{name}: root topic structure must be org.xmind.ui.logic.right (current: {current})",
         "err_bad_ids": "{name}: empty or duplicate topic IDs",
         "err_theme_missing": "{name}: the sheet has no embedded Dawn palette (theme object) in content.json",
-        "err_theme_palette": "{name}: the embedded Dawn theme is missing the color hierarchy: {detail}",
-        "err_topic_white": "{name}: topic '{title}' uses a pure white or unset fill; every node must carry the Dawn palette",
+        "err_theme_palette": "{name}: the embedded Dawn theme does not match the native specification: {detail}",
+        "err_root_style": "{name}: central topic '{title}' must use black fill (#000000) and white text (#FFFFFF) (current: {detail})",
+        "err_branch_color": "{name}: level-1 branch '{title}' fill {actual!r} is not in the 6 native Dawn colors or uses white text",
+        "err_subtopic_fill": "{name}: descendant topic '{title}' fill {actual!r} must be its branch color 20% tint {expected!r} with dark text",
         "err_reference_missing": "{name}: the file referenced by 'See {ref}' does not exist in the output directory",
         "err_foreign_reference": "{name}: '{match}' is the Chinese reference form; English deliverables must use 'See <filename>.md'",
         "err_forbidden_xlsx": "Excel files are forbidden: {rel}",
@@ -149,8 +157,10 @@ LOCALES = {
         "err_root_structure": "{name}: 根节点结构必须为 org.xmind.ui.logic.right（当前：{current}）",
         "err_bad_ids": "{name}: 存在空或重复的节点 ID",
         "err_theme_missing": "{name}: content.json 的 sheet 缺少内嵌的晨曦配色（theme 对象）",
-        "err_theme_palette": "{name}: 内嵌晨曦配色缺少层级色值（{detail}）",
-        "err_topic_white": "{name}: 节点「{title}」仍是纯白或未设置填充色，所有节点都必须应用晨曦配色",
+        "err_theme_palette": "{name}: 内嵌晨曦主题不符合原生规格（{detail}）",
+        "err_root_style": "{name}: 中心主题「{title}」必须为黑底（#000000）白字（#FFFFFF）（当前：{detail}）",
+        "err_branch_color": "{name}: 一级分支「{title}」填充色 {actual!r} 不在原生晨曦六色集合中或误用了白字",
+        "err_subtopic_fill": "{name}: 子级节点「{title}」填充色 {actual!r} 须为其一级支色 20% 浅底 {expected!r} 且文字深色",
         "err_reference_missing": "{name}: 引用「详见 {ref}」对应的文件在输出目录不存在",
         "err_foreign_reference": "{name}: 引用写法「{match}」不符合中文规范，应写「详见 <文件名>.md」",
         "err_forbidden_xlsx": "禁止生成 Excel 文件：{rel}",
@@ -207,70 +217,114 @@ def collect_topics(topic):
     return items
 
 
-def topic_fill(topic, depth, theme):
-    """取节点实际生效的填充色：节点 style 优先，其次按层级取内嵌主题。"""
-    style_props = (topic.get("style") or {}).get("properties") or {}
-    fill = style_props.get("svg:fill")
-    if isinstance(fill, str) and fill and fill != "inherited":
-        return fill
-    cls_name = {0: "centralTopic", 1: "mainTopic", 2: "subTopic"}.get(depth, "level3")
-    props = ((theme or {}).get(cls_name) or {}).get("properties") or {}
-    return props.get("svg:fill")
-
-
-def is_pure_white(fill):
-    """纯白填充（含透明）在画布上等同 XMind 默认纯白节点。"""
-    if not isinstance(fill, str) or not fill:
-        return True
-    value = fill.upper()
-    return value in PURE_WHITE_FILLS or value.startswith("#FFFFFF") \
-        or value.startswith("#FFFFFFFF")
-
-
-def check_dawn_theme(name, sheet, root, errors, loc):
-    """校验 sheet 内嵌的晨曦主题与各节点填充色，拒绝纯白默认节点。"""
-    theme = sheet.get("theme")
-    if not isinstance(theme, dict) or not theme.get("level3"):
-        errors.append(t(loc, "err_theme_missing", name=name))
-        return
-    detail = []
-    for cls_name, expected_fill in DAWN_THEME_FILLS.items():
-        props = (theme.get(cls_name) or {}).get("properties") or {}
-        if str(props.get("svg:fill", "")).upper() != expected_fill.upper():
-            detail.append(f"{cls_name}: {props.get('svg:fill')!r} != {expected_fill!r}")
-    if detail:
-        errors.append(t(loc, "err_theme_palette", name=name, detail="; ".join(detail)))
-        return
-    # 逐节点校验：节点自身 style（或按层回退的主题色）必须等于 DAWN 层级色，
-    # 防止旧版只有 theme、节点仍带纯白或旧配色 style 的“伪晨曦”文件混过。
-    builder = dawn_reference()
-    for depth, topic in walk_topics(root):
-        style_props = (topic.get("style") or {}).get("properties") or {}
-        own_fill = style_props.get("svg:fill")
-        expected_fill = builder._topic_properties(min(depth, 3))["svg:fill"]
-        if isinstance(own_fill, str) and own_fill and own_fill != "inherited":
-            # 有节点级 style：填充必须是该层级的晨曦色，不能是纯白
-            if own_fill.upper() != expected_fill.upper() or is_pure_white(own_fill):
-                errors.append(t(loc, "err_topic_white", name=name,
-                                title=topic.get("title", "")))
-                break
-            continue
-        # 没有节点级 style：按层级取内嵌主题色，必须是晨曦层级色且不是纯白
-        fallback = topic_fill(topic, depth, theme)
-        if not isinstance(fallback, str) or is_pure_white(fallback) \
-                or fallback.upper() != expected_fill.upper():
-            errors.append(t(loc, "err_topic_white", name=name, title=topic.get("title", "")))
-            break
-
-
-def walk_topics(topic, depth=0):
-    """按深度优先顺序产出 (深度, 主题节点)。"""
-    yield depth, topic
+def _walk_descendants(topic):
+    """遍历某节点下的全部后代节点（不含该节点自身）。"""
     for bucket in (topic.get("children") or {}).values():
         if isinstance(bucket, list):
             for child in bucket:
                 if isinstance(child, dict):
-                    yield from walk_topics(child, depth + 1)
+                    yield child
+                    yield from _walk_descendants(child)
+
+
+def _is_white_text(color):
+    return isinstance(color, str) and color.strip().upper() in WHITE_TEXT_VALUES
+
+
+def check_dawn_theme(name, sheet, root, errors, loc):
+    """校验 sheet 内嵌的原生晨曦（Dawn）主题、一级分支六色与子级支色 +33 浅底。"""
+    theme = sheet.get("theme")
+    if not isinstance(theme, dict) or not theme.get("map") or not theme.get("centralTopic"):
+        errors.append(t(loc, "err_theme_missing", name=name))
+        return
+
+    builder = dawn_reference()
+    palette = tuple(c.upper() for c in getattr(builder, "PALETTE", DAWN_PALETTE))
+    palette_set = set(palette)
+    map_fill_expected = getattr(builder, "MAP_FILL", DAWN_MAP_FILL).lower()
+    central_fill_expected = getattr(builder, "CENTRAL_FILL", DAWN_CENTRAL_FILL).upper()
+    central_text_expected = getattr(builder, "CENTRAL_TEXT", DAWN_CENTRAL_TEXT).upper()
+    alpha_suffix = getattr(builder, "SUBTOPIC_ALPHA", DAWN_SUBTOPIC_ALPHA).upper()
+
+    # 1. 校验六个原色存在于 theme（及白画布、中心主题黑底白字）
+    detail = []
+    map_props = (theme.get("map") or {}).get("properties") or {}
+    actual_map_fill = str(map_props.get("svg:fill", ""))
+    if actual_map_fill.lower() != map_fill_expected:
+        detail.append(f"map svg:fill {actual_map_fill!r} != {map_fill_expected!r}")
+
+    theme_color_tokens = set()
+    for field in ("multi-line-colors", "color-list"):
+        raw = map_props.get(field)
+        if isinstance(raw, str):
+            theme_color_tokens.update(tok.upper() for tok in raw.split())
+    missing_palette = [c for c in palette if c not in theme_color_tokens]
+    if missing_palette:
+        detail.append(f"missing palette colors in theme: {', '.join(missing_palette)}")
+
+    central_props = (theme.get("centralTopic") or {}).get("properties") or {}
+    actual_central_fill = str(central_props.get("svg:fill", ""))
+    actual_central_text = str(central_props.get("fo:color", ""))
+    if actual_central_fill.upper() != central_fill_expected:
+        detail.append(f"centralTopic svg:fill {actual_central_fill!r} != {central_fill_expected!r}")
+    if actual_central_text.upper() != central_text_expected:
+        detail.append(f"centralTopic fo:color {actual_central_text!r} != {central_text_expected!r}")
+
+    if detail:
+        errors.append(t(loc, "err_theme_palette", name=name, detail="; ".join(detail)))
+        return
+
+    # 2. 校验中心主题节点样式（黑底白字）
+    root_props = (root.get("style") or {}).get("properties") or {}
+    root_fill = root_props.get("svg:fill")
+    effective_root_fill = root_fill if isinstance(root_fill, str) and root_fill and root_fill != "inherited" \
+        else actual_central_fill
+    root_text = root_props.get("fo:color")
+    effective_root_text = root_text if isinstance(root_text, str) and root_text and root_text != "inherited" \
+        else actual_central_text
+    if effective_root_fill.upper() != central_fill_expected or effective_root_text.upper() != central_text_expected:
+        errors.append(t(
+            loc,
+            "err_root_style",
+            name=name,
+            title=root.get("title", ""),
+            detail=f"svg:fill={effective_root_fill!r}, fo:color={effective_root_text!r}",
+        ))
+        return
+
+    # 3. 校验每个一级分支色 ∈ 六色集合，及其所有后代节点填充为其支色 +33 浅底（文字深色）
+    branches = (root.get("children") or {}).get("attached") or []
+    for branch in branches:
+        if not isinstance(branch, dict):
+            continue
+        b_props = (branch.get("style") or {}).get("properties") or {}
+        b_fill = b_props.get("svg:fill")
+        b_text = b_props.get("fo:color")
+        if not isinstance(b_fill, str) or b_fill.upper() not in palette_set or _is_white_text(b_text):
+            errors.append(t(
+                loc,
+                "err_branch_color",
+                name=name,
+                title=branch.get("title", ""),
+                actual=b_fill,
+            ))
+            return
+
+        expected_sub_fill = f"{b_fill.upper()}{alpha_suffix}"
+        for sub in _walk_descendants(branch):
+            s_props = (sub.get("style") or {}).get("properties") or {}
+            s_fill = s_props.get("svg:fill")
+            s_text = s_props.get("fo:color")
+            if not isinstance(s_fill, str) or s_fill.upper() != expected_sub_fill or _is_white_text(s_text):
+                errors.append(t(
+                    loc,
+                    "err_subtopic_fill",
+                    name=name,
+                    title=sub.get("title", ""),
+                    actual=s_fill,
+                    expected=expected_sub_fill,
+                ))
+                return
 
 
 def check_xmind_files(out_dir, loc, errors):
@@ -406,6 +460,7 @@ def verify_directory(out_dir, loc):
     check_todo_summary(out_dir, loc, errors)
     scan_forbidden_phrases(out_dir, parsed_xminds, loc, errors)
     return errors
+
 
 def language_hint(out_dir, lang):
     """未显式指定 --lang、目录里却只有其他语言的汇总文件时，提示补上语言参数。"""

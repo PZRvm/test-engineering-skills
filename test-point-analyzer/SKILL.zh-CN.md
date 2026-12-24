@@ -17,7 +17,7 @@ disable-model-invocation: true
 - **通俗直述与标点**：用主谓宾短句直接说清验证的业务行为，让非测试同事能看懂；完整保留 PRD 事实、术语、责任主体与数字且不改变原命题，剔除包装语、名词化、翻译腔与自造黑话/缩写；真实 UI 文案用 `「」` 原样引用，分句用中文逗号，顿号仅用于并列词语。
 - **符号列表逐条换行**：凡 `.md`、`.xmind` 中的符号列表（`-`、`*`、数字编号、`•` 等）与多项并列内容，每条独占一行，严禁挤在同一行；XMind 多行节点在 JSON 中用 `\n` 分行，Markdown 表格单元格内多项用 `<br>` 换行或拆行。
 - **交付边界**：仅输出 `<功能名>.xmind`、三类分析 `.md`（流程、条件组合、状态切换）与 `待确认项.md`，严禁输出表单分析 `.md`、测试用例或 Excel。
-- **晨曦配色是硬性交付标准**：生成的 `.xmind` 必须在 `content.json` 中 sheet 的 `theme` 对象里内嵌真实的「晨曦」暖色配色（新版 XMind 的配色样式内嵌在 content.json 中，不是独立 styles.xml），结构保持向右逻辑图（`structureClass` 为 `org.xmind.ui.logic.right`）。`build_xmind.py` 会自动写入内嵌 theme 与每个节点的层级样式，`verify_deliverables.py` 会拦截缺少 theme 对象或仍有纯白 / 未设置填充节点的不合格文件；严禁把配色退回 XMind 默认的黑白节点。
+- **晨曦配色是硬性交付标准**：生成的 `.xmind` 必须在 `content.json` 中 sheet 的 `theme` 对象里内嵌 XMind 原生「晨曦（Dawn）」配色（新版 XMind 的配色样式内嵌在 content.json 中，不是独立 styles.xml）：纯白画布（`#ffffff`）、中心主题黑底（`#000000`）白字与黑色连线/边框、六个原生分支色按序循环（`#FF6B6B`、`#FF9F69`、`#97D3B6`、`#88E2D7`、`#6FD0F9`、`#E18BEE`）配深色文字、子级及以下后代节点继承所属一级分支色的 20% 透明浅底（8 位 hex 原色 + `33` 后缀，如 `#FF6B6B33`）配深色文字及同支色实线/实框，结构保持向右逻辑图（`structureClass` 为 `org.xmind.ui.logic.right`）。`build_xmind.py` 会自动写入内嵌 theme 与各节点样式，`verify_deliverables.py` 会校验 theme 中六个原色齐全、一级分支色属于六色集合、子级填充为其支色 `+33` 浅底。
 
 ## Phase 1：全量读取与阻塞澄清
 
@@ -43,7 +43,7 @@ disable-model-invocation: true
 python3 scripts/build_xmind.py <tree.json> -o <输出目录>/<功能名>.xmind --lang zh-CN
 ```
 
-   脚本会把晨曦主题写入 `content.json` 的 `sheet.theme`，并给每个节点写入对应层级样式：根主题深暖橙底（`#E86452`→`#D95B43` 暖色渐变）白字圆角，一级分支暖橙底（`#F2975A`）白字，二级分支杏黄底（`#F7C05C`）深棕字，三级及以后浅黄米色底（`#FBE7B9`→`#FDF3DC`）深灰字；连线颜色随分支色系加深，整体不出现纯白默认节点。全部色值统一定义在 `scripts/build_xmind.py` 的 `DAWN` 常量中，改色只改这一处。
+   脚本会把 XMind 原生晨曦主题写入 `content.json` 的 `sheet.theme`，并按原生规格给每个节点写入样式：纯白画布（`#ffffff`），中心主题黑底（`#000000`）白字配黑色连线/边框；一级分支按序号循环取六色（`#FF6B6B` 红、`#FF9F69` 橙、`#97D3B6` 绿、`#88E2D7` 青、`#6FD0F9` 蓝、`#E18BEE` 紫，第 7 支回到 `#FF6B6B`）配深色文字；二级及以下后代节点继承所属分支色的 20% 透明浅底（8 位 hex 原色 + `33` 后缀，如 `#FF6B6B33`），文字深色，连线与边框使用同支色实色。全部色值统一定义在 `scripts/build_xmind.py` 的 `PALETTE` 及晨曦顶层常量中，改色只改这一处。
 
 2. 在 `<输出目录>` 写入各分析 `.md` 与 `待确认项.md`（汇总格式见 [analysis-methods.zh-CN.md](references/analysis-methods.zh-CN.md) 第 5 节）。
 3. 执行交付校验脚本，拦截缺失引用、禁用文件及禁用表达：
@@ -54,4 +54,4 @@ python3 scripts/verify_deliverables.py <输出目录> --lang zh-CN
 
 4. 校验失败时按错误定位修正并重跑步骤 1–3；收到用户对 `待确认项.md` 的回复后，修订对应测试点、原分析 `.md` 与 `待确认项.md` 并重跑校验。
 
-**退出标准（Phase 3 → 交付）**：`verify_deliverables.py` 输出 `PASSED`（退出码 `0`），其中包含内嵌晨曦 theme 校验与纯白节点拦截。
+**退出标准（Phase 3 → 交付）**：`verify_deliverables.py` 输出 `PASSED`（退出码 `0`），其中包含内嵌晨曦 theme 六色、一级分支色与子级 `+33` 浅底校验。
